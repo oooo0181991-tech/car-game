@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>لعبة العداد</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:system-ui,sans-serif}
+body{margin:0;background:#000;color:#fff;text-align:center}
+canvas{width:100%;max-width:840px}
+button{background:#1c1d22;color:#fff;border:1px solid #444;border-radius:8px;padding:12px 24px;margin:4px;font-size:17px;font-weight:bold;touch-action:none}
+button.on{background:#2451d6}
+.row{direction:ltr}
+.pedals{display:flex;justify-content:center;gap:12%;direction:ltr;margin:12px}
+.pedal{position:relative;width:38%;max-width:280px;height:230px;border:2px solid #555;border-radius:16px;overflow:hidden;touch-action:none;background:repeating-linear-gradient(#2b2d35 0 16px,#15161a 16px 26px)}
+.fill{position:absolute;bottom:0;width:100%;height:0;opacity:.6}
+.pedal b{position:relative;top:14px;pointer-events:none}
+#start{width:120px;height:120px;border-radius:50%;border:5px solid #9aa;font-size:13px;padding:0}
+#start i{display:block;width:28px;height:5px;background:orange;margin:0 auto 6px}
+#start.on i{background:#2f6}
+#msg{min-height:24px;margin:10px}
+#menu{position:fixed;inset:0;background:#000;z-index:10;overflow:auto;padding:20px}
+#cars button{display:block;width:90%;max-width:350px;margin:12px auto;padding:20px;font-size:22px}
+</style>
+</head>
+<body>
+<div id="menu"><h2>اختار سيارتك 🚘</h2><div id="cars"></div></div>
+<canvas id="c" width="840" height="320"></canvas>
+<div class="row" id="gears"><button data-g="D">D</button><button data-g="N">N</button><button data-g="P" class="on">P</button></div>
+<div class="row"><button id="eco">ECO</button><button id="sport">SPORT</button></div>
+<div class="pedals">
+  <div class="pedal" id="brake"><div class="fill" style="background:#d33"></div><b></b></div>
+  <div class="pedal" id="gas"><div class="fill" style="background:#2a6"></div><b></b></div>
+</div>
+<button id="start"><i></i>ENGINE<br>START<br>STOP</button><br>
+<button id="belt">ربط الحزام</button>
+<div id="msg">لازم تضغط البريك ويا البصمة</div>
+
+<script>
+// السيارات: ضيف سياراتك هنا
+const carList=[
+  {name:'🚗 كامري', p:0, max:240}
+];
+let car=carList[0];
+
+const $=id=>document.getElementById(id), x=$('c').getContext('2d');
+let on=false, gear='P', mode='', belt=false, gas=0, brake=0;
+let speed=0, rpm=0, odo=26546, fuel=1, temp=0, slip=false, audio, osc, osc2, vol, beep=0;
+const say=t=>$('msg').textContent=t;
+
+carList.forEach(c=>{
+  const b=document.createElement('button');
+  b.innerHTML=c.name+'<br><small>أقصى سرعة '+c.max+'</small>';
+  b.onclick=()=>{car=c;$('menu').style.display='none';sound()};
+  $('cars').appendChild(b);
+});
+
+function sound(){
+  if(audio){ if(audio.state!=='running') audio.resume(); return; }
+  try{ audio=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
+  osc=audio.createOscillator(); osc2=audio.createOscillator(); vol=audio.createGain();
+  osc.type='sawtooth'; osc2.type='square';
+  const f=audio.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1400;
+  vol.gain.value=0;
+  osc.connect(f); 
