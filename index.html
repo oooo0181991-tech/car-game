@@ -8,7 +8,7 @@
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-family:system-ui,sans-serif}
 body{margin:0;background:#000;color:#fff;text-align:center}
 canvas{width:100%;max-width:840px}
-button{background:#1c1d22;color:#fff;border:1px solid #444;border-radius:8px;padding:12px 24px;margin:4px;font-size:17px;font-weight:bold;touch-action:none}
+button{background:#1c1d22;color:#fff;border:1px solid #444;border-radius:8px;padding:12px 24px;margin:4px;font-size:17px;font-weight:bold;touch-action:manipulation}
 button.on{background:#2451d6}
 .row{direction:ltr}
 .pedals{display:flex;justify-content:center;gap:12%;direction:ltr;margin:12px}
@@ -20,11 +20,13 @@ button.on{background:#2451d6}
 #start.on i{background:#2f6}
 #msg{min-height:24px;margin:10px}
 #menu{position:fixed;inset:0;background:#000;z-index:10;overflow:auto;padding:20px}
+#tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;border-bottom:1px solid #444}
+#tabs button{flex-shrink:0}
 #cars button{display:block;width:90%;max-width:350px;margin:12px auto;padding:20px;font-size:22px}
 </style>
 </head>
 <body>
-<div id="menu"><h2>اختار سيارتك 🚘</h2><div id="cars"></div></div>
+<div id="menu"><h2>اختار سيارتك 🚘</h2><div id="tabs"></div><div id="cars"></div></div>
 <canvas id="c" width="840" height="320"></canvas>
 <div class="row" id="gears"><button data-g="D">D</button><button data-g="N">N</button><button data-g="P" class="on">P</button></div>
 <div class="row"><button id="eco">ECO</button><button id="sport">SPORT</button></div>
@@ -37,29 +39,196 @@ button.on{background:#2451d6}
 <div id="msg">لازم تضغط البريك ويا البصمة</div>
 
 <script>
-// السيارات: ضيف سياراتك هنا
-const carList=[
-  {name:'🚗 كامري', p:0, max:240}
-];
-let car=carList[0];
+// الشركات وسياراتها
+const brands={
+  'تويوتا':[{name:'🚗 كامري', p:0, max:240}],
+  'كاديلاك':[],
+  'نيسان':[],
+  'شيفروليه':[],
+  'فورد':[],
+  'لكزس':[],
+  'دودج':[],
+  'كرايسلر':[]
+};
+let car=brands['تويوتا'][0];
 
 const $=id=>document.getElementById(id), x=$('c').getContext('2d');
 let on=false, gear='P', mode='', belt=false, gas=0, brake=0;
-let speed=0, rpm=0, odo=26546, fuel=1, temp=0, slip=false, audio, osc, osc2, vol, beep=0;
+let speed=0, rpm=0, odo=26546, fuel=1, temp=0, slip=false, audio, osc, osc2, vol, soft, beep=0;
 const say=t=>$('msg').textContent=t;
+const camry=new Image();
+camry.src='camry.jpg';
 
-carList.forEach(c=>{
-  const b=document.createElement('button');
-  b.innerHTML=c.name+'<br><small>أقصى سرعة '+c.max+'</small>';
-  b.onclick=()=>{car=c;$('menu').style.display='none';sound()};
-  $('cars').appendChild(b);
+function showBrand(brand){
+  [...$('tabs').children].forEach(t=>t.classList.toggle('on',t.textContent===brand));
+  $('cars').innerHTML=brands[brand].length?'':'<p style="color:#888;margin-top:40px">قريباً... 🔧</p>';
+  brands[brand].forEach(c=>{
+    const b=document.createElement('button');
+    b.innerHTML=c.name+'<br><small>أقصى سرعة '+c.max+'</small>';
+    b.onclick=()=>{car=c;$('menu').style.display='none';sound()};
+    $('cars').appendChild(b);
+  });
+}
+Object.keys(brands).forEach(name=>{
+  const t=document.createElement('button');
+  t.textContent=name;
+  t.onclick=()=>showBrand(name);
+  $('tabs').appendChild(t);
 });
+showBrand('تويوتا');
 
 function sound(){
   if(audio){ if(audio.state!=='running') audio.resume(); return; }
   try{ audio=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
   osc=audio.createOscillator(); osc2=audio.createOscillator(); vol=audio.createGain();
-  osc.type='sawtooth'; osc2.type='square';
-  const f=audio.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1400;
+  osc.type='sawtooth'; osc2.type='triangle';
+  soft=audio.createBiquadFilter(); soft.type='lowpass';
   vol.gain.value=0;
-  osc.connect(f); 
+  osc.connect(soft); osc2.connect(soft); soft.connect(vol); vol.connect(audio.destination);
+  osc.start(); osc2.start();
+}
+['pointerdown','touchend','keydown'].forEach(n=>document.addEventListener(n,sound));
+
+function ding(){
+  if(!audio) return;
+  const o=audio.createOscillator(), g=audio.createGain();
+  o.frequency.value=900; g.gain.value=.1;
+  o.connect(g).connect(audio.destination);
+  o.start(); o.stop(audio.currentTime+.15);
+}
+
+function setPedal(id,v){
+  if(id==='gas') gas=v; else brake=v;
+  $(id).querySelector('.fill').style.height=v*100+'%';
+  $(id).querySelector('b').textContent=(id==='gas'?'بانزين ':'بريك ')+Math.round(v*100)+'%';
+}
+['gas','brake'].forEach(id=>{
+  const el=$(id);
+  const move=e=>{const r=el.getBoundingClientRect();
+    setPedal(id,Math.min(1,Math.max(.1,(r.bottom-e.clientY)/r.height)))};
+  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);move(e)};
+  el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId))move(e)};
+  el.onpointerup=el.onpointercancel=()=>setPedal(id,0);
+  setPedal(id,0);
+});
+
+$('start').onpointerdown=()=>{
+  sound();
+  if(on){
+    if(speed>1) return say('وقّف السيارة أول');
+    on=false; say('انطفت السيارة');
+  }else{
+    if(!brake) return say('لازم تضغط البريك ويا البصمة');
+    if(gear==='D') return say('حط على P أو N');
+    on=true; say('اشتغلت السيارة ✅');
+  }
+  $('start').classList.toggle('on',on);
+};
+$('gears').onpointerdown=e=>{
+  const g=e.target.dataset.g; if(!g) return;
+  if(g==='P'&&speed>1) return say('ما يصير تحط P وأنت ماشي');
+  if(gear==='P'&&!brake) return say('اضغط البريك عشان تغيّر القير');
+  gear=g; say('القير على '+g);
+  document.querySelectorAll('[data-g]').forEach(b=>b.classList.toggle('on',b.dataset.g===g));
+};
+['eco','sport'].forEach(m=>$(m).onpointerdown=()=>{
+  mode=mode===m?'':m;
+  $('eco').classList.toggle('on',mode==='eco');
+  $('sport').classList.toggle('on',mode==='sport');
+});
+$('belt').onpointerdown=()=>{belt=!belt;$('belt').textContent=belt?'فك الحزام':'ربط الحزام'};
+
+function text(t,px,py,s=16,col='#fff'){
+  x.fillStyle=col; x.font=`bold ${s}px system-ui`; x.textAlign='center'; x.textBaseline='middle'; x.fillText(t,px,py);
+}
+function needle(px,py,a,from,to){
+  x.strokeStyle='#f33'; x.lineWidth=5; x.beginPath();
+  x.moveTo(px+Math.cos(a)*from,py+Math.sin(a)*from);
+  x.lineTo(px+Math.cos(a)*to,py+Math.sin(a)*to); x.stroke();
+}
+function gauge(cx,val,max,step,label){
+  const ang=v=>(140+v/max*230)*Math.PI/180;
+  x.strokeStyle='#789'; x.lineWidth=3;
+  x.beginPath(); x.arc(cx,165,145,ang(0),ang(max)); x.stroke();
+  for(let v=0;v<=max;v+=step){
+    const a=ang(v);
+    x.beginPath(); x.moveTo(cx+Math.cos(a)*133,165+Math.sin(a)*133);
+    x.lineTo(cx+Math.cos(a)*145,165+Math.sin(a)*145); x.stroke();
+    text(v,cx+Math.cos(a)*112,165+Math.sin(a)*112);
+  }
+  needle(cx,165,ang(val),0,125);
+  text(label,cx,225,13,'#aaa');
+}
+function camryGauges(){
+  x.save();
+  x.globalAlpha=1;
+  x.drawImage(camry,0,0,840,301);
+  if(on){
+    x.globalCompositeOperation='lighter';
+    x.drawImage(camry,0,0,840,301);
+    x.drawImage(camry,0,0,840,301);
+    x.globalCompositeOperation='source-over';
+  }
+  x.fillStyle='#000'; x.fillRect(315,0,210,301);
+  needle(140,163,(140+rpm/1000*27.5)*Math.PI/180,25,110);
+  needle(705,163,(139+speed*214/240)*Math.PI/180,25,110);
+  x.restore();
+}
+
+let last=performance.now();
+function loop(now){
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000)); last=now;
+  const power=(mode==='sport'?55:mode==='eco'?22:36)+car.p;
+  const top=Math.min(car.max,mode==='sport'?240:mode==='eco'?160:200);
+  const drive=on&&gear==='D'&&fuel>0;
+  slip=drive&&gas>.65&&speed<60&&!brake;
+  let acc=-2-speed*.03-brake*90;
+  if(drive) acc+=gas*power*Math.max(0,1-speed/top)*(slip?.55:1)+(speed<8?6:0);
+  speed=Math.max(0,speed+acc*dt);
+
+  let target=0;
+  if(!on) target=0;
+  else if(gear!=='D') target=800+gas*6000;
+  else target=slip?6500:900+(speed%45)*60+gas*2800;
+  // الرون يصعد وينزل بالتدريج
+  rpm+=Math.max(-3000*dt,Math.min(2200*dt,(target-rpm)*Math.min(1,dt*6)));
+
+  odo+=speed*dt/3600;
+  if(on){
+    fuel=Math.max(0,fuel-dt*(.0003+gas*.002));
+    temp=Math.min(.5,temp+dt*.03);
+    if(!fuel){on=false;$('start').classList.remove('on');say('خلص البانزين ⛽')}
+  }else temp=Math.max(0,temp-dt*.01);
+
+  x.clearRect(0,0,840,320);
+  x.globalAlpha=on?1:.35;
+  if(car.name.includes('كامري')&&camry.naturalWidth) camryGauges();
+  else{
+    gauge(165,rpm/1000,8,1,'x1000 r/min');
+    gauge(675,speed,240,20,'km/h');
+  }
+  text(gear,420,35,30);
+  text('34°C   '+new Date().toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'}),420,75);
+  text(Math.round(speed),420,140,60);
+  text('km/h',420,180,14,'#aaa');
+  text('ODO '+Math.floor(odo)+' km',420,215);
+  text('⛽ '+Math.round(fuel*100)+'%   🌡️ '+(temp<.3?'بارد':'طبيعي'),420,250);
+  if(!belt) text('⚠️ الحزام',350,290,18,'#f44');
+  if(slip) text('💨 تفحيط!',510,290,20);
+  if(brake&&gear==='P') text('(P)',275,290,18,'#f44');
+  x.globalAlpha=1;
+
+  if(!belt&&speed>10&&now-beep>700){ding();beep=now}
+  if(audio){
+    const t=audio.currentTime;
+    vol.gain.setTargetAtTime(on?.03+gas*.12:0,t,.08);
+    osc.frequency.setTargetAtTime(30+rpm/35,t,.08);
+    osc2.frequency.setTargetAtTime(15+rpm/70,t,.08);
+    soft.frequency.setTargetAtTime(250+rpm*.09,t,.1);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
