@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>محاكي قيادة B7</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{overflow:hidden;background:#000;font-family:system-ui;color:#fff;touch-action:none}
+canvas{display:block}
+#hud{position:fixed;top:8px;right:max(12px,env(safe-area-inset-right));background:#0f172acc;padding:6px 12px;border-radius:12px;display:flex;gap:12px;align-items:center}
+#speed{font-size:26px;font-weight:700;color:#38bdf8}
+button{background:#0f172ab0;color:#fff;border:1px solid #fff4;border-radius:12px;font-size:14px;padding:8px 12px;touch-action:none}
+.pad{position:fixed;bottom:14px;width:70px;height:70px;font-size:26px;border-radius:50%}
+#gear{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;direction:ltr;gap:4px;background:#0f172acc;padding:5px;border-radius:14px}
+#gear button{width:42px;height:46px;padding:0;font-size:20px;font-weight:700}
+#gear button.on{background:#38bdf8;color:#000}
+#rotate{display:none;position:fixed;inset:0;background:#0f172a;z-index:9;align-items:center;justify-content:center;font-size:22px;text-align:center}
+@media (orientation:portrait){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<div id="rotate">🔄<br>اقلب التلفون بالعرض</div>
+<div id="hud"><div><span id="speed">0</span> كم/س</div><button id="mood">ليل / نهار</button></div>
+<button class="pad" data-k="ArrowLeft" style="left:max(16px,env(safe-area-inset-left))">◀</button>
+<button class="pad" data-k="ArrowRight" style="left:calc(max(16px,env(safe-area-inset-left)) + 80px)">▶</button>
+<button class="pad" data-k="ArrowUp" style="right:max(16px,env(safe-area-inset-right))">⛽</button>
+<button class="pad" data-k="ArrowDown" style="right:calc(max(16px,env(safe-area-inset-right)) + 80px)">🛑</button>
+<div id="gear"><button class="on">P</button><button>R</button><button>N</button><button>D</button></div>
+
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.169.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,0.1,700);
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),0.04).texture;
+
+function canvasTex(w,h,draw){
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  draw(c.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(c);
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+  return t;
+}
+const sky=(a,b)=>canvasTex(4,256,(g,w,h)=>{
+  const gr=g.createLinearGradient(0,0,0,h);
+  gr.addColorStop(0,a);gr.addColorStop(0.6,b);
+  g.fillStyle=gr;g.fillRect(0,0,w,h);
+});
+const daySky=sky('#3d78c2','#d9e6ef'),nightSky=sky('#02040c','#17213d');
+scene.background=daySky;
+scene.fog=new THREE.Fog(0xd9e6ef,80,380);
+
+const hemi=new THREE.HemisphereLight(0xcfe4ff,0x6b5a45,0.8);
+scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff0d8,2.2);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,far:150});
+sun.shadow.bias=-0.0005;
+scene.add(sun,sun.target);
+
+const mat=(o)=>new THREE.MeshStandardMaterial(o);
+function mesh(geo,m,x=0,y=0,z=0,parent=scene){
+  const o=new THREE.Mesh(geo,m);
+  o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;
+  parent.add(o);return o;
+}
+
+// الطريق
+const roadTex=canvasTex(512,1024,(g,w,h)=>{
+  g.fillStyle='#34363a';g.fillRect(0,0,w,h);
+  for(let i=0;i<14000;i++){
+    const v=30+Math.random()*50;
+    g.fillStyle=`rgb(${v},${v},${v})`;
+    g.fillRect(Math.random()*w,Math.random()*h,2,2);
+  }
+  g.fillStyle='#e8e8e0';
+  g.fillRect(14,0,8,h);g.fillRect(w-22,0,8,h);
+  g.fillRect(w/2-5,0,10,h/2);
+});
+roadTex.wrapS=roadTex.wrapT=THREE.RepeatWrapping;
+roadTex.repeat.set(1,30);
+const ground=new THREE.Group();scene.add(ground);
+function flat(w,m,x,y){
+  const o=mesh(new THREE.PlaneGeometry(w,900),m,x,y,0,ground);
+  o.rotation.x=-Math.PI/2;o.castShadow=false;
+}
+roadTex.repeat.set(1,45);
+flat(14,mat({map:roadTex,roughness:0.85}),0,0);
+flat(6,mat({color:0x9a948a,roughness:1}),-10,0.01);
+flat(6,mat({color:0x9a948a,roughness:1}),10,0.01);
+flat(300,mat({color:0x8b7a5c,roughness:1}),0,-0.05);
+
+// البنايات والأعمدة
+const winTex=(night)=>canvasTex(128,256,(g,w,h)=>{
+  g.fillStyle=night?'#000':'#fff';g.fillRect(0,0,w,h);
+  for(let y=12;y<h-20;y+=28)for(let x=10;x<w-20;x+=30){
+    g.fillStyle=night?((x*7+y*3)%5<2?'#ffd27a':'#000'):'#3c5266';
+    g.fillRect(x,y,18,18);
+  }
+});
+const dayWin=winTex(false),litWin=winTex(true);
+const walls=[0xd8c3a0,0xbfa98a,0xc9b7a5,0xa8b0b5,0xd9d0c0].map(c=>mat({color:c,map:dayWin,emissive:0xffffff,emissiveMap:litWin,emissiveIntensity:0,roughness:0.9}));
+const roof=mat({color:0x6f665a});
+const bulb=mat({color:0xffffff,emissive:0xffd28a,emissiveIntensity:0});
+const pole=mat({color:0x333a40,metalness:0.8,roughness:0.4});
+const SPAN=480,props=[];
+for(let i=0;i<SPAN/16;i++){
+  for(const s of [-1,1]){
+    const h=7+Math.random()*20,w=8+Math.random()*7,m=walls[Math.floor(Math.random()*walls.length)];
+    props.push(mesh(new THREE.BoxGeometry(w,h,13),[m,m,roof,roof,m,m],s*(14+w/2),h/2,80-i*16));
+  }
+  if(i%2==0)for(const s of [-1,1]){
+    const g=new THREE.Group();g.position.set(s*8,0,80-i*16);scene.add(g);
+    mesh(new THREE.CylinderGeometry(0.08,0.12,6,8),pole,0,3,0,g);
+    mesh(new THREE.BoxGeometry(1.4,0.1,0.15),pole,-s*0.65,6,0,g);
+    mesh(new THREE.BoxGeometry(0.5,0.15,0.3),bulb,-s*1.3,5.9,0,g);
+    props.push(g);
+  }
+}
+
+// السيارة
+const car=new THREE.Group();scene.add(car);
+const paint=new THREE.MeshPhysicalMaterial({color:0xb8bec6,metalness:0.85,roughness:0.3,clearcoat:1,clearcoatRoughness:0.05});
+const glass=mat({color:0x0b1118,metalness:0.9,roughness:0.08});
+function side(points,width,m){
+  const s=new THREE.Shape(points.map(p=>new THREE.Vector2(...p)));
+  const g=new THREE.ExtrudeGeometry(s,{depth:width,bevelEnabled:true,bevelSize:0.08,bevelThickness:0.08,bevelSegments:4});
+  g.translate(0,0,-width/2);g.rotateY(Math.PI/2);
+  return mesh(g,m,0,0,0,car);
+}
+side([[-2.3,0.45],[2.25,0.45],[2.35,0.75],[1.95,0.9],[1.1,1.02],[-1.6,1.08],[-2.3,1.0]],1.8,paint);
+side([[-1.5,1.08],[1.05,1.02],[0.3,1.55],[-0.75,1.58]],1.6,glass);
+mesh(new THREE.BoxGeometry(1.7,0.07,1.15),paint,0,1.66,0.22,car);
+const head=mat({color:0xffffff,emissive:0xfff4d0,emissiveIntensity:0.3});
+const tail=mat({color:0x8a0000,emissive:0xff0000,emissiveIntensity:0.4});
+const rev=mat({color:0x999999,emissive:0xffffff,emissiveIntensity:0});
+for(const x of [-0.6,0.6]){
+  mesh(new THREE.BoxGeometry(0.45,0.14,0.08),head,x,0.75,-2.41,car);
+  mesh(new THREE.BoxGeometry(0.5,0.14,0.08),tail,x,0.85,2.38,car);
+  mesh(new THREE.BoxGeometry(0.2,0.08,0.08),rev,x*0.6,0.68,2.42,car);
+}
+const tire=mat({color:0x111111,roughness:0.95}),rim=mat({color:0xd0d4d8,metalness:1,roughness:0.25});
+const spins=[],fronts=[];
+for(const x of [-0.95,0.95])for(const z of [-1.45,1.45]){
+  const pivot=new THREE.Group();pivot.position.set(x,0.4,z);car.add(pivot);
+  const spin=new THREE.Group();pivot.add(spin);
+  mesh(new THREE.CylinderGeometry(0.4,0.4,0.3,28),tire,0,0,0,spin).rotation.z=Math.PI/2;
+  for(let i=0;i<5;i++)mesh(new THREE.BoxGeometry(0.33,0.5,0.06),rim,0,0,0,spin).rotation.x=i*Math.PI/5;
+  spins.push(spin);if(z<0)fronts.push(pivot);
+}
+const beams=[-0.6,0.6].map(x=>{
+  const l=new THREE.SpotLight(0xfff2d0,0,70,0.45,0.5,1);
+  l.position.set(x,0.8,-2.4);l.target.position.set(x,0,-20);
+  car.add(l,l.target);return l;
+});
+
+// التحكم
+const keys={};
+addEventListener('keydown',e=>keys[e.code]=true);
+addEventListener('keyup',e=>keys[e.code]=false);
+document.querySelectorAll('.pad').forEach(b=>{
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys[b.dataset.k]=true;};
+  b.onpointerup=b.onpointercancel=()=>keys[b.dataset.k]=false;
+});
+
+// القير
+let speed=0,gear='P';
+const gears=document.querySelectorAll('#gear button');
+gears.forEach(b=>b.onpointerdown=()=>{
+  const g=b.textContent;
+  if(g=='P'&&Math.abs(speed)>0.5)return;
+  if(g=='R'&&speed>0.5)return;
+  if(g=='D'&&speed<-0.5)return;
+  gear=g;
+  gears.forEach(x=>x.classList.toggle('on',x===b));
+});
+
+let night=false;
+document.getElementById('mood').onclick=()=>{
+  night=!night;
+  scene.background=night?nightSky:daySky;
+  scene.fog.color.set(night?0x17213d:0xd9e6ef);
+  scene.environmentIntensity=night?0.15:1;
+  hemi.intensity=night?0.2:0.8;
+  sun.intensity=night?0.25:2.2;
+  walls.forEach(m=>m.emissiveIntensity=night?1:0);
+  bulb.emissiveIntensity=night?3:0;
+  head.emissiveIntensity=night?3:0.3;
+  beams.forEach(l=>l.intensity=night?120:0);
+};
+
+let steer=0,last=performance.now();
+const up=new THREE.Vector3(0,1,0);
+camera.position.set(0,3.2,7.5);
+renderer.setAnimationLoop(now=>{
+  const dt=Math.max(0,Math.min((now-last)/1000,0.05));last=now;
+  const gas=keys.ArrowUp||keys.KeyW,brake=keys.ArrowDown||keys.KeyS||keys.Space;
+  if(gas&&gear=='D')speed+=14*(1-speed/60)*dt;
+  else if(gas&&gear=='R')speed=Math.max(speed-6*dt,-9);
+  else speed*=Math.pow(0.75,dt);
+  if(brake||gear=='P')speed-=Math.sign(speed)*Math.min(Math.abs(speed),30*dt);
+  tail.emissiveIntensity=brake?3:0.4;
+  rev.emissiveIntensity=gear=='R'?2:0;
+  const turn=(keys.ArrowLeft||keys.KeyA?1:0)-(keys.ArrowRight||keys.KeyD?1:0);
+  steer+=(turn-steer)*Math.min(1,dt*6);
+  const grip=Math.min(Math.abs(speed)/8,1);
+  car.rotation.y+=steer*0.8*grip*Math.sign(speed)*dt;
+  if(!turn)car.rotation.y*=Math.pow(0.2,dt*grip);
+  car.rotation.y=THREE.MathUtils.clamp(car.rotation.y,-0.4,0.4);
+  car.position.x=THREE.MathUtils.clamp(car.position.x-Math.sin(car.rotation.y)*speed*dt,-5.8,5.8);
+  car.position.z-=Math.cos(car.rotation.y)*speed*dt;
+  spins.forEach(w=>w.rotation.x-=speed*dt/0.4);
+  fronts.forEach(w=>w.rotation.y=steer*0.35);
+  ground.position.z=Math.round(car.position.z/20)*20;
+  props.forEach(p=>{
+    if(p.position.z>car.position.z+80)p.position.z-=SPAN;
+    else if(p.position.z<car.position.z+80-SPAN)p.position.z+=SPAN;
+  });
+  sun.position.set(20,35,car.position.z+15);
+  sun.target.position.set(0,0,car.position.z);
+  const off=new THREE.Vector3(0,3.2,7.5).applyAxisAngle(up,car.rotation.y*0.6).add(car.position);
+  camera.position.x+=(off.x-camera.position.x)*Math.min(1,dt*5);
+  camera.position.y=off.y;camera.position.z=off.z;
+  camera.lookAt(car.position.x,1.2,car.position.z-6);
+  document.getElementById('speed').textContent=Math.round(Math.abs(speed)*3.6);
+  renderer.render(scene,camera);
+});
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
