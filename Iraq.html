@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>REAL LIFE IRAQ</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;touch-action:none}
+canvas.game{display:block}
+button{background:#1c1d22;color:#fff;border:1px solid #444;border-radius:8px;padding:10px 16px;font-weight:bold;cursor:pointer}
+button.on{background:#2451d6}
+input,select{background:#111;color:#fff;border:1px solid #444;border-radius:8px;padding:10px}
+#hud{position:fixed;top:12px;left:12px;z-index:10;background:rgba(0,0,0,.55);padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.25);font-size:14px;line-height:1.7}
+#hud b{font-size:18px;color:#ffd24d}
+#minimap{position:fixed;top:12px;right:12px;z-index:10;width:150px;height:150px;border:2px solid #fff;border-radius:50%;background:#111}
+#prompt{position:fixed;left:50%;transform:translateX(-50%);bottom:175px;z-index:10;background:#ffd24d;color:#000;font-weight:900;padding:10px 16px;border-radius:999px;display:none;white-space:nowrap}
+#toast{position:fixed;top:90px;left:50%;transform:translateX(-50%);z-index:30;background:#ffd24d;color:#000;font-weight:900;padding:12px 18px;border-radius:12px;display:none}
+#joystick{position:fixed;left:22px;bottom:28px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.4);z-index:20}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#ffd24d}
+#actions{position:fixed;right:18px;bottom:28px;z-index:20;display:flex;flex-direction:column;gap:12px}
+#actions button{width:66px;height:66px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.55);font-size:24px}
+#actions button.small{font-size:12px}
+#mainMenu{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.65);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:12px}
+.menuWrap{display:flex;width:min(1150px,97vw);height:min(780px,94vh);background:#111827;border:1px solid #ffd24d66;border-radius:18px;overflow:hidden}
+.sidebar{width:230px;min-width:230px;background:#0b1220;padding:18px;display:flex;flex-direction:column;gap:8px}
+.sidebar .brand{font-size:24px;font-weight:900;color:#ffd24d}
+.profileMini{background:#1c1d22;border:1px solid #444;border-radius:12px;padding:12px;text-align:center}
+.tabBtn{text-align:right}.tabBtn.active{background:#2451d6}
+.main{flex:1;overflow:auto;padding:20px}
+.panel{display:none}.panel.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:14px}
+.card{background:#1c1d22;border:1px solid #444;border-radius:12px;padding:16px}
+.card b{font-size:18px}
+.startBtn{background:#ffd24d!important;color:#000!important;font-size:20px;padding:14px}
+.swatch{width:46px;height:46px;border-radius:50%;border:3px solid #fff;margin:4px;cursor:pointer}
+@media(max-width:760px){
+ .menuWrap{flex-direction:column;height:96vh}
+ .sidebar{width:100%;min-width:0;flex-direction:row;overflow-x:auto}
+ #minimap{width:105px;height:105px}#hud{font-size:12px}
+}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+
+<div id="hud">
+  <b>REAL LIFE IRAQ</b><br>
+  💰 <span id="moneyHud">0</span> د.ع &nbsp;|&nbsp; 🚗 <span id="speedHud">0</span> كم/س<br>
+  💼 <span id="jobHud">بدون وظيفة</span> &nbsp; ⭐ <span id="starsHud">☆☆☆</span> &nbsp; 🎯 <span id="fpsHud">60</span> FPS<br>
+  🌍 <span id="modeText">نهار</span> &nbsp; 🎯 <span id="objective">اذهب إلى ساحة التحرير</span>
+</div>
+<canvas id="minimap" width="150" height="150"></canvas>
+<div id="prompt"></div>
+<div id="toast"></div>
+
+<div id="joystick"><div id="knob"></div></div>
+<div id="actions">
+  <button id="menuBtn" class="small">☰<br>قائمة</button>
+  <button id="jobBtn">🎯</button>
+  <button id="dayBtn" class="small">🌙<br>نهار</button>
+  <button id="hornBtn">📯</button>
+  <button id="enterBtn">🚗</button>
+  <button id="runBtn">🏃</button>
+</div>
+
+<div id="mainMenu">
+  <div class="menuWrap">
+    <aside class="sidebar">
+      <div class="brand">🚗 REAL LIFE IRAQ</div>
+      <div class="profileMini">
+        <div style="font-size:42px">👤</div>
+        <b id="sideName">لاعب عراقي</b><br>
+        <small id="sideId">ID: ...</small><br>
+        💰 <span id="sideMoney">0</span> د.ع
+      </div>
+      <button class="tabBtn active" data-tab="home">🏠 الرئيسية</button>
+      <button class="tabBtn" data-tab="friends">👥 الأصدقاء</button>
+      <button class="tabBtn" data-tab="profile">🪪 ملفي الشخصي</button>
+      <button class="tabBtn" data-tab="characters">🧍 الشخصيات</button>
+      <button class="tabBtn" data-tab="clothes">👕 الملابس</button>
+      <button class="tabBtn" data-tab="jobs">💼 الوظائف</button>
+      <button class="tabBtn" data-tab="properties">🏠 العقارات</button>
+      <button class="tabBtn" data-tab="licenses">🎟️ القسائم والتراخيص</button>
+      <button class="tabBtn" data-tab="settings">⚙️ الإعدادات</button>
+      <button class="tabBtn" data-tab="chat">💬 الشات</button>
+      <button class="startBtn" id="startBtnSide">▶ ابدأ اللعب</button>
+    </aside>
+
+    <main class="main">
+      <section class="panel active" id="panel-home">
+        <h1>بغداد بانتظارك 🚗🇮🇶</h1>
+        <p>عدّادات، سيارات، وظائف، شرطة وجيش، بيوت وشقق. دخولك يحمّلك مكانك القديم، وخروجك للحفظ ما يعيد تحميل اللعبة.</p>
+        <div class="cards">
+          <div class="card"><b>🎯 هدفك الأول</b><p>زر ساحة التحرير وخذ 1000 د.ع</p></div>
+          <div class="card"><b>💼 وظائف</b><p>شرطة، جيش، نجار، أحجار كريمة، تاكسي، ميكانيكي</p></div>
+          <div class="card"><b>🏠 عقارات</b><p>اشترِ بيت أو شقة أو فيلا، أو استأجر</p></div>
+        </div>
+        <br><button class="startBtn" id="startBtnHome">▶ العب الآن</button>
+        <p><small>الحاسوب: WASD • Shift للركض • E دخول/خروج سيارة • H بوق • N نهار/ليل<br>الجوال: عصا تحكم + أزرار</small></p>
+      </section>
+
+      <section class="panel" id="panel-friends">
+        <h2>👥 قائمة الأصدقاء</h2>
+        <div id="friendsList"></div>
+        <input id="friendInput" placeholder="اسم صديق جديد"><button id="addFriendBtn">إضافة</button>
+      </section>
+
+      <section class="panel" id="panel-profile">
+        <h2>🪪 ملفي الشخصي</h2>
+        <label>الاسم:<br><input id="nameInput" style="width:100%"></label><br><br>
+        <p>المعرّف (ID): <b id="idText">...</b></p>
+        <p>المستوى: <b id="levelText">1</b> &nbsp; الخبرة: <b id="xpText">0</b></p>
+        <p>المال: <b id="profileMoney">0</b> د.ع</p>
+        <p>الوظيفة: <b id="profileJob">بدون وظيفة</b></p>
+        <p>رخصة القيادة: <b id="profileLicense">غير موجودة</b></p>
+      </section>
+
+      <section class="panel" id="panel-characters">
+        <h2>🧍 اختر شخصيتك</h2>
+        <div class="cards" id="charGrid"></div>
+      </section>
+
+      <section class="panel" id="panel-clothes">
+        <h2>👕 الملابس</h2>
+        <h3>القميص</h3><div id="shirtColors"></div>
+        <h3>البنطلون</h3><div id="pantsColors"></div>
+        <br><button id="hatToggle">🎩 إظهار/إخفاء الغطاء</button>
+      </section>
+
+      <section class="panel" id="panel-jobs">
+        <h2>💼 الوظائف</h2>
+        <div class="cards" id="jobsGrid"></div>
+      </section>
+
+      <section class="panel" id="panel-properties">
+        <h2>🏠 البيوت والشقق</h2>
+        <div class="cards" id="propsGrid"></div>
+      </section>
+
+      <section class="panel" id="panel-licenses">
+        <h2>🎟️ القسائم والتراخيص</h2>
+        <div class="cards">
+          <div class="card"><b>🪪 رخصة قيادة</b><p>300 د.ع — تفتح السرعة الكاملة</p><button data-license="drive">شراء</button> <span id="driveStatus"></span></div>
+          <div class="card"><b>🏥 بطاقة خروج من السجن</b><p>5000 د.ع — تزيل المطلوبية</p><button data-license="prison">شراء</button></div>
+          <div class="card"><b>🎁 استرداد قسيمة</b><p>جرّب: <b>IRAQ1000</b></p><input id="voucherInput" placeholder="كود القسيمة"><br><br><button id="redeemBtn">استرداد</button></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-settings">
+        <h2>⚙️ الإعدادات</h2>
+        <p>الجودة:</p>
+        <button data-q="low">منخفضة</button> <button data-q="medium">متوسطة</button> <button data-q="high">عالية</button>
+        <p>إظهار FPS: <input type="checkbox" id="fpsToggle" checked></p>
+        <p>الصوت: <input type="checkbox" id="soundToggle" checked></p>
+        <button id="resetSaveBtn" style="background:#b91c1c">🗑️ مسح الحفظ من البداية</button>
+      </section>
+
+      <section class="panel" id="panel-chat">
+        <h2>💬 الشات</h2>
+        <div id="chatLogMenu" style="height:260px;overflow:auto;background:#0008;border-radius:10px;padding:10px"></div><br>
+        <input id="chatInputMenu" style="width:75%" placeholder="اكتب رسالة..."><button id="chatSendBtn">إرسال</button>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+const $=id=>document.getElementById(id);
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',3200);}
+
+/* ===== الحفظ ===== */
+let money=1000, playerName='لاعب عراقي', playerId='', level=1, xp=0;
+let selectedChar='male', shirtColor=0x2451d6, pantsColor=0x203060, hatOn=true;
+let jobId='', ownedProps={}, licenses={drive:false}, quality='high', soundOn=true, stars=0;
+try{
+  const s=JSON.parse(localStorage.getItem('realIraqSaveV2')||'null');
+  if(s) Object.assign(window,{}), money=s.money??money, playerName=s.playerName??playerName, playerId=s.playerId||'', level=s.level??1, xp=s.xp??0, selectedChar=s.selectedChar??'male', shirtColor=s.shirtColor??shirtColor, pantsColor=s.pantsColor??pantsColor, hatOn=s.hatOn??true, jobId=s.jobId??'', ownedProps=s.ownedProps||{}, licenses=s.licenses||{drive:false}, quality=s.quality||'high';
+}catch(e){}
+if(!playerId) playerId='IQ-'+Math.floor(100000+Math.random()*900000);
+function saveGame(){
+  try{localStorage.setItem('realIraqSaveV2',JSON.stringify({money,playerName,playerId,level,xp,selectedChar,shirtColor,pantsColor,hatOn,jobId,ownedProps,licenses,quality,px:player.position.x,pz:player.position.z,prot:player.rotation.y}));}catch(e){}
+}
+setInterval(()=>{if(started) saveGame();},2000);
+
+/* ===== العالم ===== */
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87ceeb);
+scene.fog=new THREE.Fog(0x87ceeb,90,260);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,600);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.domElement.className='game'; document.body.appendChild(renderer.domElement);
+const hemi=new THREE.HemisphereLight(0xffffff,0x8a7a5a,.9); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffffff,1.7); sun.position.set(60,90,40); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-110; sun.shadow.camera.right=110; sun.shadow.camera.top=110; sun.shadow.camera.bottom=-110; scene.add(sun);
+
+function facade(base){const c=document.createElement('canvas');c.width=128;c.height=256;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,128,256);for(let y=16;y<240;y+=26)for(let x=12;x<120;x+=26){g.fillStyle=Math.random()<.25?'#ffe27a':'#243447';g.fillRect(x,y,16,18);}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+function sign(txt,w=256,h=64){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#111';g.fillRect(0,0,w,h);g.fillStyle='#ffd24d';g.font='bold 34px sans-serif';g.textAlign='center';g.fillText(txt,w/2,h/2+12);return new THREE.CanvasTexture(c);}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(420,420),new THREE.MeshStandardMaterial({color:0xb8a888}));
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+function road(len,wid,x,z,vertical){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(vertical?wid:len,vertical?len:wid),new THREE.MeshStandardMaterial({color:0x2b2b2f}));
+  m.rotation.x=-Math.PI/2;m.position.set(x,.03,z);m.receiveShadow=true;scene.add(m);
+  for(let d=-len/2+4;d<len/2;d+=5){const dash=new THREE.Mesh(new THREE.PlaneGeometry(.25,2),new THREE.MeshBasicMaterial({color:0xffffff}));dash.rotation.x=-Math.PI/2;dash.position.set(vertical?x:d+(vertical?0:x),.05,vertical?d:z);scene.add(dash);}
+}
+[-50,0,50].forEach(v=>{road(220,12,v,0,true);road(220,12,0,v,false);});
+const buildings=[];
+function addCollider(x,z,r){buildings.push({x,z,r});}
+function building(x,z,w,d,h){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({map:facade(['#c9b18a','#d8cdb8','#b9a88f','#a89f92'][Math.floor(Math.random()*4)]),roughness:.9}));
+  m.position.set(x,h/2,z);m.castShadow=m.receiveShadow=true;scene.add(m);addCollider(x,z,Math.max(w,d)*.62);
+}
+const specials=[[18,18],[-20,18],[18,-20],[-85,-75],[85,-75],[-60,85],[30,75],[75,90]];
+[-110,-65,-15,15,65,110].forEach(x=>[-110,-65,-15,15,65,110].forEach(z=>{
+  if(Math.hypot(x,z)<32||z>=70||specials.some(([sx,sz])=>Math.hypot(x-sx,z-sz)<18))return;
+  building(x,z,14+Math.random()*5,14+Math.random()*5,12+Math.random()*22);
+}));
+function shop(x,z,txt){
+  const b=new THREE.Mesh(new THREE.BoxGeometry(10,6,8),new THREE.MeshStandardMaterial({color:0xe8dcc0}));b.position.set(x,3,z);b.castShadow=true;scene.add(b);
+  const s=new THREE.Mesh(new THREE.PlaneGeometry(8,2),new THREE.MeshBasicMaterial({map:sign(txt)}));s.position.set(x,5.5,z+4.1);scene.add(s);
+  addCollider(x,z,7);
+}
+shop(18,18,'السوق'); shop(-20,18,'مقهى'); shop(18,-20,'محل');
+
+// ساحة التحرير + نصب الحرية
+const plaza=new THREE.Mesh(new THREE.CircleGeometry(27,48),new THREE.MeshStandardMaterial({color:0xd8cfc0}));
+plaza.rotation.x=-Math.PI/2;plaza.position.y=.06;scene.add(plaza);
+const stone=new THREE.MeshStandardMaterial({color:0xcfc4b0,roughness:.8}), gold=new THREE.MeshStandardMaterial({color:0xd4af37,metalness:.8,roughness:.3});
+const baseM=new THREE.Mesh(new THREE.CylinderGeometry(4.5,5,1.2,24),stone);baseM.position.y=.6;scene.add(baseM);
+const pillarM=new THREE.Mesh(new THREE.BoxGeometry(2.2,18,2.2),stone);pillarM.position.y=10;scene.add(pillarM);
+[4.5,7.5,10.5].forEach((h,i)=>{const r=new THREE.Mesh(new THREE.TorusGeometry(4.5+i,.35,10,40),gold);r.rotation.x=Math.PI/2;r.position.y=h;scene.add(r);});
+const flag=new THREE.Mesh(new THREE.PlaneGeometry(3,1.8),new THREE.MeshStandardMaterial({color:0x007a3d,side:THREE.DoubleSide}));flag.position.set(1.6,19.4,0);scene.add(flag);
+
+function palm(x,z){const g=new THREE.Group();const t=new THREE.Mesh(new THREE.CylinderGeometry(.18,.3,4.2,6),new THREE.MeshStandardMaterial({color:0x7a5a36}));t.position.y=2.1;g.add(t);for(let i=0;i<6;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(.1,.1,2.4),new THREE.MeshStandardMaterial({color:0x2e8b3a}));l.position.set(Math.cos(i),4.4,Math.sin(i));l.rotation.y=-i;l.rotation.z=.35;g.add(l);}g.position.set(x,0,z);scene.add(g);}
+for(let d=-110;d<=110;d+=22)if(Math.abs(d)>28){palm(-58,d);palm(58,d);palm(d,-58);palm(d,58);}
+const lampMat=new THREE.MeshStandardMaterial({color:0xfff2b0,emissive:0xffee88,emissiveIntensity:.2});
+function lamp(x,z){const p=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,5,6),new THREE.MeshStandardMaterial({color:0x333333}));p.position.set(x,2.5,z);scene.add(p);const b=new THREE.Mesh(new THREE.SphereGeometry(.35,10,10),lampMat);b.position.set(x,5.1,z);scene.add(b);}
+for(let d=-90;d<=90;d+=30){lamp(7,d);lamp(-7,d);lamp(d,7);lamp(d,-7);}
+
+/* ===== مقر الشرطة ===== */
+const policeGate=new THREE.Vector3(-85,-63), armyGate=new THREE.Vector3(85,-57);
+function makeHQSign(txt,x,y,z){const s=new THREE.Mesh(new THREE.PlaneGeometry(18,3.5),new THREE.MeshBasicMaterial({map:sign(txt,512,96)}));s.position.set(x,y,z);scene.add(s);}
+(function policeHQ(){
+  const b=new THREE.Mesh(new THREE.BoxGeometry(36,15,20),new THREE.MeshStandardMaterial({color:0x8a94a6}));b.position.set(-85,7.5,-75);b.castShadow=true;scene.add(b);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(38,1,22),new THREE.MeshStandardMaterial({color:0x333333}));roof.position.set(-85,15.5,-75);scene.add(roof);
+  makeHQSign('مقر الشرطة',-85,12,-64.9);
+  const booth=new THREE.Mesh(new THREE.BoxGeometry(4,3,3),new THREE.MeshStandardMaterial({color:0x2451d6}));booth.position.set(-78,1.5,-63);scene.add(booth);addCollider(-78,-63,3);
+  [-95,-75].forEach(x=>{const p=new THREE.Mesh(new THREE.BoxGeometry(1.2,4,1.2),stone);p.position.set(x,2,-63);scene.add(p);});
+  const arm=new THREE.Mesh(new THREE.BoxGeometry(14,.3,.3),new THREE.MeshStandardMaterial({color:0xd43d2a}));arm.position.set(-85,1.2,-62.4);scene.add(arm);
+  for(let i=0;i<5;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.5,1.2,10),new THREE.MeshStandardMaterial({color:0xff6600}));c.position.set(-92+i*3.5,.6,-60);scene.add(c);}
+  addCollider(-85,-75,20);
+})();
+(function armyHQ(){
+  const sq=new THREE.Mesh(new THREE.CircleGeometry(38,48),new THREE.MeshStandardMaterial({color:0xcabf9f}));sq.rotation.x=-Math.PI/2;sq.position.set(85,.05,-75);scene.add(sq);
+  const b=new THREE.Mesh(new THREE.BoxGeometry(42,16,22),new THREE.MeshStandardMaterial({color:0x9aa08a}));b.position.set(85,8,-75);b.castShadow=true;scene.add(b);
+  makeHQSign('مقر الجيش',85,13,-63.9);
+  [[65,-95],[105,-95],[65,-55],[105,-55]].forEach(([x,z])=>{
+    const t=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.6,12,8),stone);t.position.set(x,6,z);t.castShadow=true;scene.add(t);
+    const top=new THREE.Mesh(new THREE.BoxGeometry(5,2,5),new THREE.MeshStandardMaterial({color:0x5a6b3a}));top.position.set(x,13,z);scene.add(top);
+    addCollider(x,z,3);
+  });
+  [[55,-80],[115,-80]].forEach(([x,z])=>{const bar=new THREE.Mesh(new THREE.BoxGeometry(14,7,10),new THREE.MeshStandardMaterial({color:0xd8cdb8}));bar.position.set(x,3.5,z);bar.castShadow=true;scene.add(bar);addCollider(x,z,8);});
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,24),new THREE.MeshStandardMaterial({color:0x666666}));pole.position.set(85,12,-55);scene.add(pole);
+  addCollider(85,-75,24);
+})();
+
+/* ===== العقارات ===== */
+const props=[
+ {id:'house1',name:'🏠 بيت بسيط — الشعب',type:'بيت',buy:5000,rent:400,x:-60,z:85,color:0xe8cfa8},
+ {id:'apt1',name:'🏢 شقة وسط البلد — الكرادة',type:'شقة',buy:15000,rent:1200,x:30,z:75,color:0xb8c8d8},
+ {id:'villa1',name:'🏡 فيلا فاخرة — المنصور',type:'فيلا',buy:60000,rent:4000,x:75,z:90,color:0xffffff}
+];
+props.forEach(p=>{
+  const h=new THREE.Mesh(new THREE.BoxGeometry(11,6,9),new THREE.MeshStandardMaterial({color:p.color}));h.position.set(p.x,3,p.z);h.castShadow=true;scene.add(h);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(9,4,4),new THREE.MeshStandardMaterial({color:0x8a3d2a}));roof.position.set(p.x,8,p.z);roof.rotation.y=Math.PI/4;scene.add(roof);
+  const mk=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0xffd24d}));mk.position.set(p.x,11,p.z);scene.add(mk);
+  addCollider(p.x,p.z,7);
+});
+
+/* ===== السيارات ===== */
+const wheelGeo=new THREE.CylinderGeometry(.38,.38,.32,16);wheelGeo.rotateZ(Math.PI/2);
+function makeWheel(){const steer=new THREE.Group(),spin=new THREE.Group();const w=new THREE.Mesh(wheelGeo,new THREE.MeshStandardMaterial({color:0x111111}));w.castShadow=true;spin.add(w);steer.add(spin);return{steer,spin};}
+function createCar(color,x,z,rot,opts={}){
+  const len=opts.len||4.3, wid=opts.wid||2.2, g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(wid,.65,len),new THREE.MeshStandardMaterial({color,metalness:.55,roughness:.3}));body.position.y=.55;body.castShadow=true;g.add(body);
+  const cabin=new THREE.Mesh(new THREE.BoxGeometry(wid*.82,.6,len*.45),new THREE.MeshStandardMaterial({color:0x101820,metalness:.7,roughness:.15}));cabin.position.set(0,1.12,-.2);cabin.castShadow=true;g.add(cabin);
+  const hl=new THREE.Mesh(new THREE.BoxGeometry(wid*.8,.18,.08),new THREE.MeshBasicMaterial({color:0xfff8aa}));hl.position.set(0,.6,len/2+.04);g.add(hl);
+  const tl=new THREE.Mesh(new THREE.BoxGeometry(wid*.8,.18,.08),new THREE.MeshBasicMaterial({color:0xff2222}));tl.position.set(0,.6,-len/2-.04);g.add(tl);
+  const wheels=[],front=[];
+  [[-1,1],[1,1],[-1,-1],[1,-1]].forEach(([s,sg],i)=>{
+    const w=makeWheel();w.steer.position.set(s*(wid/2+.05),.38,sg*len*.35);g.add(w.steer);wheels.push(w.spin);if(i<2)front.push(w.steer);
+  });
+  const ud={wheels,frontSteers:front,speed:0,maxSpeed:opts.max||32,type:opts.type||'car'};
+  if(opts.type==='police'){
+    const r=new THREE.Mesh(new THREE.BoxGeometry(1.6,.25,.5),new THREE.MeshBasicMaterial({color:0xff2222}));r.position.set(-.5,1.55,-.2);g.add(r);
+    const b=new THREE.Mesh(new THREE.BoxGeometry(1.6,.25,.5),new THREE.MeshBasicMaterial({color:0x2266ff}));b.position.set(.5,1.55,-.2);g.add(b);
+    ud.flash=[r,b];
+  }
+  if(opts.type==='army'){const bed=new THREE.Mesh(new THREE.BoxGeometry(wid,.6,1.6),new THREE.MeshStandardMaterial({color:0x5a6b3a}));bed.position.set(0,.9,-len/2+1);g.add(bed);}
+  if(opts.type==='sport'){const sp=new THREE.Mesh(new THREE.BoxGeometry(wid,.12,.5),new THREE.MeshStandardMaterial({color:0x111111}));sp.position.set(0,1.15,-len/2+.4);g.add(sp);}
+  g.userData=ud;g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);return g;
+}
+const drivable=[
+ createCar(0xffffff,10,10,.3,{type:'camry',max:34}),
+ createCar(0xd8d8d8,-15,15,-1,{type:'suv',max:30,len:4.8,wid:2.4}),
+ createCar(0xd43d2a,20,-15,1.2,{type:'sport',max:46}),
+ createCar(0xffcc00,-25,-20,2.4,{type:'taxi',max:30}),
+ createCar(0xffffff,-85,-58,0,{type:'police',max:38}),
+ createCar(0x6b7a4a,85,-58,Math.PI,{type:'army',max:27,len:5.4,wid:2.5})
+];
+const waypoints=[new THREE.Vector3(-60,-70,0),new THREE.Vector3(60,-70,0),new THREE.Vector3(60,70,0),new THREE.Vector3(-60,70,0)];
+const traffic=[];
+for(let i=0;i<4;i++){const c=createCar([0xffffff,0x00aa88,0xcccccc,0xcc9900][i],waypoints[i].x,waypoints[i].z,0,{max:28});traffic.push({car:c,wp:i,speed:9});}
+
+/* ===== الشخصية ===== */
+const characters=[
+ {id:'male',name:'🧑 شاب عراقي',skin:0xe8b88a,shirt:0x2451d6,pants:0x203060,hat:0xd43d2a,hatType:'cap'},
+ {id:'female',name:'👩 بنت عراقية',skin:0xf1c8a0,shirt:0xd46aa0,pants:0x444444,hat:null,hatType:'none'},
+ {id:'police',name:'👮 شرطي',skin:0xe8b88a,shirt:0x1a3a8a,pants:0x1a1a2a,hat:0x111111,hatType:'cap'},
+ {id:'soldier',name:'🪖 جندي',skin:0xd9a06a,shirt:0x5a6b3a,pants:0x4a5a30,hat:0x3a4a22,hatType:'helmet'}
+];
+const player=new THREE.Group();
+const shirtMat=new THREE.MeshStandardMaterial({color:shirtColor}), pantsMat=new THREE.MeshStandardMaterial({color:pantsColor}), skinMat=new THREE.MeshStandardMaterial({color:0xe8b88a}), hatMat=new THREE.MeshStandardMaterial({color:0xd43d2a});
+function limb(w,h,mat,x,y){const p=new THREE.Group();p.position.set(x,y,0);const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,.35),mat);m.position.y=-h/2;m.castShadow=true;p.add(m);player.add(p);return p;}
+const legL=limb(.28,.9,pantsMat,-.22,.95),legR=limb(.28,.9,pantsMat,.22,.95);
+const armL=limb(.22,.8,shirtMat,-.52,1.55),armR=limb(.22,.8,shirtMat,.52,1.55);
+const torso=new THREE.Mesh(new THREE.BoxGeometry(.75,.9,.42),shirtMat);torso.position.y=1.2;torso.castShadow=true;player.add(torso);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),skinMat);head.position.y=1.92;head.castShadow=true;player.add(head);
+const hatMesh=new THREE.Mesh(new THREE.BoxGeometry(.55,.15,.55),hatMat);hatMesh.position.set(0,2.15,.05);player.add(hatMesh);
+scene.add(player);
+player.position.set(0,0,20);
+try{const s=JSON.parse(localStorage.getItem('realIraqSaveV2')||'null');if(s&&s.px!==undefined){player.position.set(s.px,0,s.pz);player.rotation.y=s.prot||0;}}catch(e){}
+function applyCharacter(id){
+  const c=characters.find(x=>x.id===id)||characters[0];
+  skinMat.color.setHex(c.skin); shirtMat.color.setHex(c.shirt); pantsMat.color.setHex(c.pants);
+  shirtColor=c.shirt; pantsColor=c.pants; hatMat.color.setHex(c.hat||0xd43d2a); hatOn=!!c.hat;
+  hatMesh.visible=hatOn; selectedChar=id; saveGame(); updateHUD();
+}
+
+/* ===== الوظائف والمهام ===== */
+const jobs={
+ police:{name:'👮 الشرطة',salary:800,desc:'دوريات ومراقبة الساحة والمقر'},
+ army:{name:'🪖 الجيش',salary:900,desc:'حراسة المقر والأبراج'},
+ carpenter:{name:'🪵 نجار',salary:450,desc:'توصيل أثاث للمحلات'},
+ gem:{name:'💎 قطّاع أحجار كريمة',salary:700,desc:'قطع وتلميع في السوق'},
+ taxi:{name:'🚕 سائق أجرة',salary:600,desc:'نقل الركاب بين نقاط المدينة'},
+ mechanic:{name:'🔧 ميكانيكي',salary:550,desc:'إصلاح السيارات في الورش'}
+};
+const destinations=[[0,20],[-85,-63],[85,-57],[18,18],[-20,18],[18,-20],[-50,0],[50,0],[0,50],[0,-50],[-60,85],[30,75]];
+const jobMarker=new THREE.Group();
+const jmSphere=new THREE.Mesh(new THREE.SphereGeometry(1.2,16,12),new THREE.MeshBasicMaterial({color:0xffd24d}));jmSphere.position.y=4;jobMarker.add(jmSphere);
+const jmRing=new THREE.Mesh(new THREE.TorusGeometry(2,0.15,8,32),new THREE.MeshBasicMaterial({color:0xffd24d}));jmRing.rotation.x=Math.PI/2;jmRing.position.y=.2;jobMarker.add(jmRing);
+jobMarker.visible=false;scene.add(jobMarker);
+function spawnJob(){
+  if(!jobId){jobMarker.visible=false;return;}
+  const p=destinations[Math.floor(Math.random()*destinations.length)];
+  jobMarker.position.set(p[0],0,p[1]);jobMarker.visible=true;
+  $('objective').textContent='مهمة '+jobs[jobId].name+': اذهب إلى العلامة الصفراء 🎯';
+}
+function startJob(id){jobId=id;toast('بدأت وظيفة: '+jobs[id].name);$('jobHud').textContent=jobs[id].name;spawnJob();saveGame();}
+
+/* ===== واجهة ===== */
+document.querySelectorAll('.tabBtn').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tabBtn').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));$('panel-'+b.dataset.tab).classList.add('active');
+}));
+function showMenu(tab='home'){
+  if(currentCar) exitCar(true);
+  saveGame();
+  document.querySelector('.tabBtn[data-tab="'+tab+'"]').click();
+  $('mainMenu').style.display='flex';gamePaused=true;updateHUD();
+}
+function hideMenu(){
+  playerName=($('nameInput').value||playerName).trim()||'لاعب عراقي';
+  $('mainMenu').style.display='none';started=true;gamePaused=false;saveGame();updateHUD();
+}
+document.querySelectorAll('#startBtnSide,#startBtnHome').forEach(b=>b.addEventListener('click',hideMenu));
+$('menuBtn').addEventListener('click',()=>showMenu('home'));
+$('jobBtn').addEventListener('click',()=>{if(jobId)spawnJob();else toast('اختر وظيفة من القائمة أولاً');});
+
+function updateHUD(){
+  $('moneyHud').textContent=money.toLocaleString('ar-IQ');$('sideMoney').textContent=money.toLocaleString('ar-IQ');
+  $('profileMoney').textContent=money.toLocaleString('ar-IQ');$('sideName').textContent=playerName;
+  $('sideId').textContent='ID: '+playerId;$('idText').textContent=playerId;
+  $('nameInput').value=playerName;$('levelText').textContent=level;$('xpText').textContent=xp;
+  $('jobHud').textContent=jobId?jobs[jobId].name:'بدون وظيفة';$('profileJob').textContent=$('jobHud').textContent;
+  $('profileLicense').textContent=licenses.drive?'موجودة ✅':'غير موجودة';$('driveStatus').textContent=licenses.drive?'✅':'';
+  $('starsHud').textContent='★'.repeat(stars)+'☆'.repeat(Math.max(0,3-stars));
+}
+$('charGrid').innerHTML=characters.map(c=>`<div class="card"><div style="font-size:36px">${c.id==='female'?'👩':c.id==='police'?'👮':c.id==='soldier'?'🪖':'🧑'}</div><b>${c.name}</b><br><br><button data-char="${c.id}" class="${selectedChar===c.id?'on':''}">اختيار</button></div>`).join('');
+document.querySelectorAll('[data-char]').forEach(b=>b.addEventListener('click',()=>{applyCharacter(b.dataset.char);document.querySelectorAll('[data-char]').forEach(x=>x.classList.remove('on'));b.classList.add('on');toast('تم اختيار الشخصية');}));
+$('jobsGrid').innerHTML=Object.entries(jobs).map(([id,j])=>`<div class="card"><b>${j.name}</b><p>${j.desc}</p><p>الأجر: <b>${j.salary}</b> د.ع / مهمة</p><button data-job="${id}" class="${jobId===id?'on':''}">ابدأ الوظيفة</button></div>`).join('');
+document.querySelectorAll('[data-job]').forEach(b=>b.addEventListener('click',()=>startJob(b.dataset.job)));
+const shirtColors=[0x2451d6,0xffffff,0xd43d2a,0x111111,0x2e8b3a,0xffd24d,0x888888],pantsColors=[0x203060,0x444444,0x8a5a30,0x111111,0xeeeeee];
+function renderColors(){
+  $('shirtColors').innerHTML=shirtColors.map(c=>`<button class="swatch" data-shirt="${c}" style="background:#${c.toString(16).padStart(6,'0')}"></button>`).join('');
+  $('pantsColors').innerHTML=pantsColors.map(c=>`<button class="swatch" data-pants="${c}" style="background:#${c.toString(16).padStart(6,'0')}"></button>`).join('');
+  document.querySelectorAll('[data-shirt]').forEach(b=>b.onclick=()=>{shirtColor=+b.dataset.shirt;shirtMat.color.setHex(shirtColor);saveGame();});
+  document.querySelectorAll('[data-pants]').forEach(b=>b.onclick=()=>{pantsColor=+b.dataset.pants;pantsMat.color.setHex(pantsColor);saveGame();});
+}
+renderColors();
+$('hatToggle').onclick=()=>{hatOn=!hatOn;hatMesh.visible=hatOn;saveGame();};
+function renderProps(){
+  $('propsGrid').innerHTML=props.map(p=>{
+    const owned=ownedProps[p.id];
+    return `<div class="card"><b>${p.name}</b><p>شراء: ${p.buy.toLocaleString()} د.ع • إيجار: ${p.rent.toLocaleString()} د.ع</p><p>${owned?('✅ '+ (owned==='buy'?'مملوك':'مؤجّر')):'غير ملكك'}</p><button data-buy="${p.id}">شراء</button> <button data-rent="${p.id}">إيجار</button></div>`;
+  }).join('');
+  document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{
+    const p=props.find(x=>x.id===b.dataset.buy);
+    if(ownedProps[p.id]==='buy')return toast('هذه ملكك أصلاً');
+    if(money<p.buy)return toast('مالك ما يكفي');
+    money-=p.buy;ownedProps[p.id]='buy';renderProps();updateHUD();saveGame();toast('اشتريت: '+p.name);
+  });
+  document.querySelectorAll('[data-rent]').forEach(b=>b.onclick=()=>{
+    const p=props.find(x=>x.id===b.dataset.rent);
+    if(money<p.rent)return toast('مالك ما يكفي');
+    money-=p.rent;ownedProps[p.id]='rent';renderProps();updateHUD();saveGame();toast('استأجرت: '+p.name);
+  });
+}
+renderProps();
+let friends=[['أحمد','متصل'],['علي','متصل'],['سارة','غير متصل']];
+function renderFriends(){$('friendsList').innerHTML=friends.map(f=>`<div class="card"><b>${f[0]}</b> — ${f[1]==='متصل'?'🟢':'⚪'} ${f[1]}</div>`).join('');}
+renderFriends();
+$('addFriendBtn').onclick=()=>{const n=$('friendInput').value.trim();if(n){friends.push([n,'غير متصل']);renderFriends();$('friendInput').value='';}};
+document.querySelectorAll('[data-license]').forEach(b=>b.onclick=()=>{
+  if(b.dataset.license==='drive'){
+    if(licenses.drive)return toast('رخصتك موجودة');
+    if(money<300)return toast('مالك ما يكفي');
+    money-=300;licenses.drive=true;updateHUD();saveGame();toast('حصلت على رخصة القيادة 🪪');
+  }else{
+    if(money<5000)return toast('مالك ما يكفي');
+    money-=5000;stars=0;updateHUD();saveGame();toast('تمت إزالة المطلوبية ✅');
+  }
+});
+$('redeemBtn').onclick=()=>{
+  if($('voucherInput').value.trim().toUpperCase()==='IRAQ1000'){money+=1000;updateHUD();saveGame();toast('حصلت على 1000 د.ع 🎁');}
+  else toast('الكود غير صحيح');
+};
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{quality=b.dataset.q;applyQuality();saveGame();toast('الجودة: '+quality);});
+$('fpsToggle').onchange=e=>{$('fpsHud').parentElement.style.display=e.target.checked?'':'none';};
+$('soundToggle').onchange=e=>soundOn=e.target.checked;
+$('resetSaveBtn').onclick=()=>{localStorage.removeItem('realIraqSaveV2');location.reload();};
+function applyQuality(){
+  renderer.setPixelRatio(quality==='low'?1:quality==='medium'?Math.min(devicePixelRatio,1.5):Math.min(devicePixelRatio,2));
+  renderer.shadowMap.enabled=quality!=='low';sun.castShadow=quality!=='low';
+  scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;});
+}
+function addChat(name,text){
+  const d=document.createElement('div');d.innerHTML=`<b>${name}:</b> `;d.appendChild(document.createTextNode(text));
+  $('chatLogMenu').appendChild(d);$('chatLogMenu').scrollTop=1e6;
+}
+$('chatSendBtn').onclick=()=>{
+  const t=$('chatInputMenu').value.trim();if(!t)return;
+  addChat(playerName,t);$('chatInputMenu').value='';
+  setTimeout(()=>addChat('أحمد','هلا، شوفني في ساحة التحرير 😄'),900);
+};
+$('chatInputMenu').addEventListener('keydown',e=>{if(e.key==='Enter')$('chatSendBtn').click();});
+
+/* ===== التحكم ===== */
+let started=false, gamePaused=true, runHeld=false, currentCar=null, currentInteract=null;
+const keys={};
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  keys[e.key.toLowerCase()]=true;
+  if(e.key==='e'||e.key==='E')handleInteract();
+  if(e.key==='h'||e.key==='H')horn();
+  if(e.key==='n'||e.key==='N')cycleDay();
+  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();
+});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let joy={x:0,y:0},yaw=0,pitch=.35,camDist=9,dragging=false,lx=0,ly=0;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;});
+addEventListener('pointermove',e=>{if(!dragging)return;yaw-=(e.clientX-lx)*.005;pitch=THREE.MathUtils.clamp(pitch+(e.clientY-ly)*.004,.1,1.1);lx=e.clientX;ly=e.clientY;});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('wheel',e=>camDist=THREE.MathUtils.clamp(camDist+e.deltaY*.01,5,15),{passive:true});
+const joyEl=$('joystick'),knob=$('knob');let joyId=null;
+joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyEl.setPointerCapture(joyId);moveJoy(e);});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e);});
+joyEl.addEventListener('pointerup',()=>{joyId=null;joy={x:0,y:0};knob.style.transform='translate(0,0)';});
+function moveJoy(e){const r=joyEl.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const len=Math.hypot(dx,dy),max=45;if(len>max){dx*=max/len;dy*=max/len;}knob.style.transform=`translate(${dx}px,${dy}px)`;joy={x:dx/max,y:dy/max};}
+$('runBtn').addEventListener('pointerdown',()=>runHeld=true);$('runBtn').addEventListener('pointerup',()=>runHeld=false);
+$('enterBtn').addEventListener('click',handleInteract);
+$('hornBtn').addEventListener('click',horn);
+$('dayBtn').addEventListener('click',cycleDay);
+let actx;
+function horn(){if(!soundOn)return;try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=380;o.type='square';g.gain.value=.08;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.25);}catch(e){}}
+let dayMode=0;
+function cycleDay(){dayMode=(dayMode+1)%3;applyDay();}
+function applyDay(){
+  $('modeText').textContent=['نهار','غروب','ليل'][dayMode];
+  $('dayBtn').innerHTML=dayMode===0?'🌙<br>نهار':dayMode===1?'☀️<br>غروب':'☀️<br>ليل';
+  if(dayMode===0){scene.background.set(0x87ceeb);scene.fog.color.set(0x87ceeb);sun.intensity=1.7;sun.color.set(0xffffff);sun.position.set(60,90,40);hemi.intensity=.9;lampMat.emissiveIntensity=.2;}
+  if(dayMode===1){scene.background.set(0xff9a56);scene.fog.color.set(0xff9a56);sun.intensity=.9;sun.color.set(0xff8844);sun.position.set(-60,25,40);hemi.intensity=.5;lampMat.emissiveIntensity=1.2;}
+  if(dayMode===2){scene.background.set(0x0a1128);scene.fog.color.set(0x0a1128);sun.intensity=.25;sun.color.set(0x8899ff);sun.position.set(-40,70,-20);hemi.intensity=.25;lampMat.emissiveIntensity=3;}
+}
+function collide(pos,r){
+  buildings.forEach(b=>{const dx=pos.x-b.x,dz=pos.z-b.z,d=Math.hypot(dx,dz),min=r+b.r;if(d<min&&d>0){pos.x=b.x+dx/d*min;pos.z=b.z+dz/d*min;}});
+  pos.x=THREE.MathUtils.clamp(pos.x,-140,140);pos.z=THREE.MathUtils.clamp(pos.z,-140,140);
+}
+function enterCar(c){currentCar=c;player.visible=false;$('prompt').style.display='none';}
+function exitCar(silent){
+  if(!currentCar)return;
+  const c=currentCar;const r=new THREE.Vector3(Math.cos(c.rotation.y),0,-Math.sin(c.rotation.y));
+  player.position.copy(c.position).addScaledVector(r,1.7);player.rotation.y=c.rotation.y;player.visible=true;currentCar=null;
+  if(!silent)toast('نزلت من السيارة');
+}
+function nearestCar(){
+  let best=null,bd=4.5;drivable.forEach(c=>{const d=c.position.distanceTo(player.position);if(d<bd){bd=d;best=c;}});
+  return best;
+}
+function handleInteract(){
+  if(!started||gamePaused||!currentInteract)return;
+  const it=currentInteract;
+  if(it.type==='car')enterCar(it.car);
+  else if(it.type==='exit')exitCar(false);
+  else if(it.type==='police'){startJob('police');player.position.set(-85,0,-52);toast('دخلت مقر الشرطة وبدأت الخدمة 👮');}
+  else if(it.type==='army'){startJob('army');player.position.set(85,0,-48);toast('دخلت مقر الجيش وبدأت الخدمة 🪖');}
+  else if(it.type==='house'){
+    if(ownedProps[it.prop.id]){player.position.set(it.prop.x,0,it.prop.z+6);toast('هذا بيتك 🏠');}
+    else showMenu('properties');
+  }
+}
+function lerpAngle(a,b,t){let d=b-a;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return a+d*t;}
+
+/* ===== حلقة اللعب ===== */
+const clock=new THREE.Clock();let frames=0,fpsTime=performance.now(),flashT=0,walkPhase=0,questDone=false;
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.05);
+  const fwd=(keys['w']||keys['arrowup']?1:0)-(keys['s']||keys['arrowdown']?1:0)-joy.y;
+  const strafe=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+joy.x;
+  currentInteract=null;
+  if(started&&!gamePaused&&!currentCar){
+    const run=keys['shift']||runHeld,spd=run?9.5:5;
+    const f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+    const mv=new THREE.Vector3().addScaledVector(f,fwd).addScaledVector(r,strafe);
+    if(mv.lengthSq()>0){
+      mv.normalize();player.position.addScaledVector(mv,spd*dt);
+      player.rotation.y=lerpAngle(player.rotation.y,Math.atan2(mv.x,mv.z),1-Math.exp(-12*dt));
+      walkPhase+=dt*(run?12:8);legL.rotation.x=Math.sin(walkPhase)*.7;legR.rotation.x=-Math.sin(walkPhase)*.7;armL.rotation.x=-Math.sin(walkPhase)*.6;armR.rotation.x=Math.sin(walkPhase)*.6;
+    }else{legL.rotation.x*=.85;legR.rotation.x*=.85;armL.rotation.x*=.85;armR.rotation.x*=.85;}
+    collide(player.position,.7);
+    const c=nearestCar();
+    if(c){currentInteract={type:'car',car:c};$('prompt').textContent='🚗 اضغط E للدخول السيارة';}
+    else if(player.position.distanceTo(policeGate)<5.5){currentInteract={type:'police'};$('prompt').textContent='👮 مقر الشرطة: اضغط E للخدمة';}
+    else if(player.position.distanceTo(armyGate)<5.5){currentInteract={type:'army'};$('prompt').textContent='🪖 مقر الجيش: اضغط E للخدمة';}
+    else{
+      const h=props.find(p=>Math.hypot(player.position.x-p.x,player.position.z-p.z)<5);
+      if(h){currentInteract={type:'house',prop:h};$('prompt').textContent=(ownedProps[h.id]?'🏠 بيتك: اضغط E':'🏠 '+h.name+': اضغط E للمعاينة');}
+      else $('prompt').style.display='none';
+    }
+    if(currentInteract)$('prompt').style.display='block';
+  }
+  if(started&&!gamePaused&&currentCar){
+    const c=currentCar;
+    const steer=(keys['a']||keys['arrowleft']?1:0)-(keys['d']||keys['arrowright']?1:0)-joy.x;
+    c.userData.speed+=fwd*18*dt;
+    if(Math.abs(fwd)<.1)c.userData.speed-=c.userData.speed*.55*dt;
+    const cap=Math.min(c.userData.maxSpeed,licenses.drive?35:25);
+    c.userData.speed=THREE.MathUtils.clamp(c.userData.speed,-13,cap);
+    if(Math.abs(c.userData.speed)>.2)c.rotation.y+=steer*(c.userData.speed/6)*dt*.9;
+    const f=new THREE.Vector3(Math.sin(c.rotation.y),0,Math.cos(c.rotation.y));
+    c.position.addScaledVector(f,c.userData.speed*dt);collide(c.position,1.5);
+    c.userData.wheels.forEach(w=>w.rotation.x+=c.userData.speed*dt/.38);
+    c.userData.frontSteers.forEach(s=>s.rotation.y=steer*.35);
+    $('speedHud').textContent=Math.round(Math.abs(c.userData.speed)*3.6);
+    if(Math.abs(c.userData.speed)*3.6>130&&stars<3)stars++;
+    if(Math.abs(c.userData.speed)<.5){currentInteract={type:'exit'};$('prompt').textContent='🚗 اضغط E للنزول';$('prompt').style.display='block';}
+    else $('prompt').style.display='none';
+  }else $('speedHud').textContent='0';
+
+  traffic.forEach(t=>{
+    const target=waypoints[t.wp],dir=new THREE.Vector3().subVectors(target,t.car.position);dir.y=0;
+    if(dir.length()<3)t.wp=(t.wp+1)%waypoints.length;
+    else{dir.normalize();t.car.position.addScaledVector(dir,t.speed*dt);t.car.rotation.y=lerpAngle(t.car.rotation.y,Math.atan2(dir.x,dir.z),1-Math.exp(-4*dt));t.car.userData.wheels.forEach(w=>w.rotation.x+=t.speed*dt/.38);}
+  });
+  flashT+=dt;if(flashT>.25){flashT=0;drivable.forEach(c=>{if(c.userData.flash)c.userData.flash.forEach((m,i)=>m.material.color.setHex((Math.floor(performance.now()/300)%2===i)?0xffffff:0x222222));});}
+  const focus=currentCar?currentCar.position:player.position;
+  if(started&&!questDone&&Math.hypot(focus.x,focus.z)<26){questDone=true;money+=1000;updateHUD();saveGame();toast('زرت ساحة التحرير! +1000 د.ع 🎉');$('objective').textContent='استكشف بغداد، ابدأ وظيفة أو اشترِ بيت 🏠';}
+  if(jobId&&jobMarker.visible&&focus.distanceTo(jobMarker.position)<4){
+    money+=jobs[jobId].salary;xp+=10;if(xp>=100){xp-=100;level++;toast('مستوى جديد: '+level+' 🎉');}
+    updateHUD();toast('أنجزت مهمة +'+jobs[jobId].salary+' د.ع');spawnJob();
+  }
+  jobMarker.rotation.y+=dt;jmSphere.position.y=4+Math.sin(performance.now()/300)*.25;
+  if(!started){
+    const t=performance.now()/1000;camera.position.set(Math.sin(t*.15)*35,18,Math.cos(t*.15)*35);camera.lookAt(0,4,0);
+  }else{
+    const desired=focus.clone().add(new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(currentCar?12:camDist));
+    camera.position.lerp(desired,1-Math.exp(-8*dt));camera.lookAt(focus.x,focus.y+1.6,focus.z);
+  }
+  flag.rotation.y+=dt*1.2;
+  frames++;if(performance.now()-fpsTime>=500){$('fpsHud').textContent=Math.round(frames*1000/(performance.now()-fpsTime));frames=0;fpsTime=performance.now();}
+  drawMinimap();renderer.render(scene,camera);
+}
+function drawMinimap(){
+  const m=$('minimap').getContext('2d');m.fillStyle='#222';m.fillRect(0,0,150,150);
+  m.strokeStyle='#555';m.lineWidth=6;[-50,0,50].forEach(v=>{m.beginPath();m.moveTo(75+v*.55,0);m.lineTo(75+v*.55,150);m.stroke();m.beginPath();m.moveTo(0,75+v*.55);m.lineTo(150,75+v*.55);m.stroke();});
+  m.fillStyle='#e8dcc0';m.beginPath();m.arc(75,75,18,0,Math.PI*2);m.fill();
+  m.fillStyle='#2451d6';m.fillRect(75-85*.55,75-75*.55,8,8);m.fillStyle='#5a6b3a';m.fillRect(75+85*.55-8,75-75*.55,8,8);
+  if(jobMarker.visible){m.fillStyle='#ffd24d';m.beginPath();m.arc(75+jobMarker.position.x*.55,75+jobMarker.position.z*.55,5,0,Math.PI*2);m.fill();}
+  drivable.forEach(c=>{m.fillStyle='#44aaff';m.fillRect(73+c.position.x*.55,73+c.position.z*.55,4,4);});
+  const p=currentCar?currentCar.position:player.position;
+  m.fillStyle='#fff';m.beginPath();m.arc(75+p.x*.55,75+p.z*.55,5,0,Math.PI*2);m.fill();
+}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+applyCharacter(selectedChar);applyQuality();updateHUD();renderProps();
+if(jobId)spawnJob();
+showMenu('home');
+animate();
+</script>
+</body>
+</html>
